@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import type { KassalappEanProduct, KassalappSearchProduct } from "@/lib/kassalapp/types";
+import { formatSize, groupSearchListings, normalizeEanListings } from "./normalize";
+
+const store = (code: string) => ({ code, name: code, url: null, logo: `https://logo/${code}.svg` });
+
+function searchRow(overrides: Partial<KassalappSearchProduct>): KassalappSearchProduct {
+  return {
+    id: 1,
+    name: "Lettmelk 1l",
+    brand: "Tine",
+    vendor: null,
+    ean: "7038010001642",
+    url: null,
+    image: null,
+    category: null,
+    weight: null,
+    weight_unit: null,
+    store: store("ODA_NO"),
+    price_history: [{ price: 19.9, date: "2026-12-13T09:00:00Z" }],
+    current_price: 19.9,
+    current_unit_price: null,
+    updated_at: "2026-12-13T10:00:00Z",
+    ...overrides,
+  };
+}
+
+function eanRow(overrides: Partial<KassalappEanProduct>): KassalappEanProduct {
+  return {
+    id: 1,
+    name: "Lettmelk 1l",
+    brand: "Tine",
+    vendor: null,
+    ean: "7038010001642",
+    url: null,
+    image: null,
+    category: null,
+    weight: null,
+    weight_unit: null,
+    store: store("ODA_NO"),
+    price_history: null,
+    current_price: { price: 19.9, unit_price: null, date: "2026-12-13T09:00:00Z" },
+    ...overrides,
+  };
+}
+
+describe("formatSize", () => {
+  it.each([
+    [1000, "g", "1 kg"],
+    [1500, "ml", "1,5 l"],
+    [500, "g", "500 g"],
+    [0.3, "kg", "300 g"],
+    [1, "l", "1 l"],
+    [6, "piece", "6 stk"],
+    [null, "g", null],
+    [500, null, null],
+  ] as const)("%s %s -> %s", (weight, unit, expected) => {
+    expect(formatSize(weight, unit)).toBe(expected);
+  });
+});
+
+describe("groupSearchListings", () => {
+  it("groups rows by EAN in relevance order and skips unusable rows", () => {
+    const result = groupSearchListings([
+      searchRow({ ean: "1111", store: store("ODA_NO") }),
+      searchRow({ ean: "2222" }),
+      searchRow({ ean: "1111", store: store("KIWI"), current_price: 18 }),
+      searchRow({ ean: "1111", store: null, current_price: null }),
+      searchRow({ ean: null }),
+    ]);
+
+    expect(result.map((r) => r.product.ean)).toEqual(["1111", "2222"]);
+    expect(result[0].offers.map((o) => o.store.code)).toEqual(["ODA_NO", "KIWI"]);
+  });
+
+  it("uses the price history date as the time the price was checked", () => {
+    const [result] = groupSearchListings([
+      searchRow({
+        price_history: [{ price: 19.9, date: "2023-04-14T07:00:00Z" }],
+        updated_at: "2026-12-13T10:00:00Z",
+      }),
+    ]);
+
+    expect(result.offers[0].checkedAt).toBe("2023-04-14T07:00:00Z");
+  });
+
+  it("prefers a listing with an image to describe the product", () => {
+    const [result] = groupSearchListings([
+      searchRow({ name: "TINE MELK LETT", image: null }),
+      searchRow({ name: "Tine Lettmelk 1%", image: "https://img/1.png", store: store("KIWI") }),
+    ]);
+
+    expect(result.product.name).toBe("Tine Lettmelk 1%");
+    expect(result.product.image).toBe("https://img/1.png");
+  });
+});
+
+describe("normalizeEanListings", () => {
+  it("keeps only the newest price per store", () => {
+    const result = normalizeEanListings("7038010001642", [
+      eanRow({ current_price: { price: 25, unit_price: null, date: "2024-01-01T00:00:00Z" } }),
+      eanRow({ current_price: { price: 19.9, unit_price: null, date: "2026-12-13T09:00:00Z" } }),
+      eanRow({ store: null, current_price: null }),
+    ]);
+
+    expect(result?.offers).toHaveLength(1);
+    expect(result?.offers[0].price).toBe(19.9);
+  });
+
+  it("returns null when the product is unknown", () => {
+    expect(normalizeEanListings("123", [])).toBeNull();
+  });
+});

@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Handleradar
 
-## Getting Started
+Compare Norwegian grocery prices across stores (Kiwi, Meny, Oda, Spar, Joker, Bunnpris, Coop …) and see when each price was last updated. Data from the [Kassalapp API](https://kassal.app/api).
 
-First, run the development server:
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # then add your Kassalapp API key
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Script              | What it does                     |
+| ------------------- | -------------------------------- |
+| `npm run dev`       | Development server               |
+| `npm run build`     | Production build                 |
+| `npm test`          | Unit tests (Vitest)              |
+| `npm run typecheck` | TypeScript check                 |
+| `npm run lint`      | ESLint                           |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it works
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Search** (`/?q=…`): live search while typing. Results are grouped per product (EAN), and each card shows the cheapest store found.
+- **Product** (`/produkt/[ean]`): every store's price for that exact product, cheapest first, with when each price was last checked.
+- **Freshness**: prices older than 30 days count as *outdated* (e.g. Kiwi and Coop, which Kassalapp stopped updating in 2023). They are hidden by default and never win "cheapest" while any store has a recent price. Thresholds live in `src/lib/products/compare.ts`.
+- **"Vis eldre priser" toggle**: shows outdated prices too, ranked in the same list and marked "Gammel pris" with their month and year. The choice is saved in a cookie (`src/app/actions.ts`), so it follows the user between pages.
 
-## Learn More
+## Structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+  app/                    Routes (Next.js App Router, Cache Components)
+  components/
+    layout/               Header and footer
+    search/               Search field, shared search state, suggestions
+    products/             Product cards, cheapest-store card, price list
+    ui/                   Generic UI (icons, state messages, buttons)
+  lib/
+    kassalapp/            Server-only API client + raw response types
+    products/             Domain model, normalisation, comparison logic (unit tested)
+    format.ts             NOK and "last updated" formatting (Norwegian)
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The API key is only read on the server (`server-only`), so it never reaches the browser. Responses are cached for 15 minutes (the `prices` profile in `next.config.ts`) to stay well under Kassalapp's limit of 60 requests per minute. Errors are never cached.

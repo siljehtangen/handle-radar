@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { cheaperOutdatedOffers, compareOffers, type Comparison } from "@/lib/products/compare";
+import type { ProductWithOffers } from "@/lib/products/types";
+import { formatMonthYear, formatPrice } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { ProductImage } from "./ProductImage";
+import { StoreLogo } from "./StoreLogo";
+import { UpdatedLabel } from "./UpdatedLabel";
+
+function storeCount(count: number) {
+  return count === 1 ? "1 butikk" : `${count} butikker`;
+}
+
+export function ProductCard({
+  item,
+  now,
+  showOutdated,
+}: {
+  item: ProductWithOffers;
+  now: Date;
+  showOutdated: boolean;
+}) {
+  const { product, offers } = item;
+  const comparison = compareOffers(offers, now);
+  const meta = [product.brand, product.size].filter(Boolean).join(" · ");
+
+  return (
+    <Link
+      href={`/produkt/${product.ean}`}
+      className="group flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card transition hover:-translate-y-0.5 hover:border-brand/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring"
+    >
+      <ProductImage src={product.image} alt="" className="aspect-[4/3] p-5" />
+
+      <div className="flex flex-1 flex-col gap-1 border-t border-border p-4">
+        {meta && <p className="truncate text-xs font-medium uppercase tracking-wide text-subtle">{meta}</p>}
+        <h3 className="line-clamp-2 font-medium leading-snug group-hover:text-brand">{product.name}</h3>
+
+        <div className="mt-auto pt-4">
+          <PriceSummary comparison={comparison} now={now} showOutdated={showOutdated} />
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function PriceSummary({
+  comparison,
+  now,
+  showOutdated,
+}: {
+  comparison: Comparison;
+  now: Date;
+  showOutdated: boolean;
+}) {
+  const [best] = comparison.cheapest;
+
+  if (!best) {
+    return <p className="rounded-xl bg-surface-muted p-3 text-sm text-muted">Ingen priser registrert</p>;
+  }
+
+  if (comparison.basis === "outdated" && !showOutdated) {
+    return (
+      <div className="rounded-xl bg-surface-muted p-3 text-sm">
+        <p className="font-medium text-muted">Ingen oppdaterte priser</p>
+        <p className="mt-0.5 text-xs text-subtle">Slå på «Vis eldre priser» for å se dem</p>
+      </div>
+    );
+  }
+
+  const isCurrent = comparison.basis === "current";
+  const shownStores = showOutdated
+    ? comparison.current.length + comparison.outdated.length
+    : comparison.current.length;
+  const [cheaperOld] = showOutdated ? cheaperOutdatedOffers(comparison) : [];
+
+  return (
+    <div className={cn("rounded-xl p-3", isCurrent ? "bg-deal-soft" : "bg-surface-muted")}>
+      <div className="flex items-baseline justify-between gap-2">
+        <p
+          className={cn(
+            "text-[11px] font-semibold uppercase tracking-wider",
+            isCurrent ? "text-deal" : "text-muted",
+          )}
+        >
+          {isCurrent ? "Billigst" : "Kun eldre priser"}
+        </p>
+        <span className="shrink-0 text-xs text-muted">av {storeCount(shownStores)}</span>
+      </div>
+      <div className="mt-1.5 flex items-center gap-2.5">
+        <StoreLogo store={best.store} size="sm" />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          {best.store.name}
+          {comparison.cheapest.length > 1 && <span className="text-muted"> +{comparison.cheapest.length - 1}</span>}
+        </span>
+        <span className="text-lg font-semibold tabular-nums">{formatPrice(best.price)}</span>
+      </div>
+      <UpdatedLabel checkedAt={best.checkedAt} freshness={best.freshness} now={now} className="mt-2" />
+      {cheaperOld && (
+        <p className="mt-2 border-t border-border/60 pt-2 text-xs text-muted">
+          {cheaperOld.store.name} hadde {formatPrice(cheaperOld.price)} i {formatMonthYear(cheaperOld.checkedAt)}
+        </p>
+      )}
+    </div>
+  );
+}
