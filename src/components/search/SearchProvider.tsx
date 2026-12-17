@@ -3,22 +3,36 @@
 import { useRouter } from "next/navigation";
 import { createContext, use, useCallback, useMemo, useTransition, type ReactNode } from "react";
 import { normalizeQuery } from "@/lib/products/query";
+import { DEFAULT_SORT, parseSort, type SortOrder } from "@/lib/products/sort";
+
+interface SearchOptions {
+  /** Use for live typing, so every keystroke doesn't become a history entry. */
+  replace?: boolean;
+  /** Defaults to the sort order currently in the URL, so a new search keeps it. */
+  sort?: SortOrder;
+}
 
 interface SearchContextValue {
   /** True while a search navigation is loading new results. */
   isPending: boolean;
-  /**
-   * Shows results for `query`. Use `replace` for live typing so every
-   * keystroke doesn't become a browser history entry.
-   */
-  search: (query: string, options?: { replace?: boolean }) => void;
+  /** Shows results for `query`. */
+  search: (query: string, options?: SearchOptions) => void;
 }
 
 const SearchContext = createContext<SearchContextValue | null>(null);
 
-export function searchHref(query: string): string {
+export function searchHref(query: string, sort: SortOrder = DEFAULT_SORT): string {
   const normalized = normalizeQuery(query);
-  return normalized ? `/?q=${encodeURIComponent(normalized)}` : "/";
+  if (!normalized) return "/";
+  const params = new URLSearchParams({ q: normalized });
+  if (sort !== DEFAULT_SORT) params.set("sort", sort);
+  return `/?${params}`;
+}
+
+/** Read at call time (in event handlers) rather than through a hook, so the
+ * provider doesn't make the whole layout depend on search params. */
+function currentSort(): SortOrder {
+  return parseSort(new URLSearchParams(window.location.search).get("sort") ?? undefined);
 }
 
 export function SearchProvider({ children }: { children: ReactNode }) {
@@ -26,8 +40,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [isPending, startTransition] = useTransition();
 
   const search = useCallback(
-    (query: string, { replace = false }: { replace?: boolean } = {}) => {
-      const href = searchHref(query);
+    (query: string, { replace = false, sort = currentSort() }: SearchOptions = {}) => {
+      const href = searchHref(query, sort);
       startTransition(() => {
         if (replace) router.replace(href, { scroll: false });
         else router.push(href);

@@ -16,6 +16,15 @@ export interface Offer {
   url: string | null;
 }
 
+/** The units prices are compared in: per kilo, per litre or per piece. */
+export type BaseUnit = "kg" | "l" | "stk";
+
+/** How much is in one package, in a base unit, e.g. 0.5 kg. */
+export interface Quantity {
+  amount: number;
+  unit: BaseUnit;
+}
+
 export interface Product {
   ean: string;
   name: string;
@@ -23,6 +32,8 @@ export interface Product {
   image: string | null;
   /** Human readable package size, e.g. "1 l" or "500 g". */
   size: string | null;
+  /** Package contents in a base unit, for price per kg/l. Null when unknown. */
+  quantity: Quantity | null;
   category: string | null;
 }
 

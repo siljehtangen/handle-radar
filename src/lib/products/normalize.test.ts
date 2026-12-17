@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { KassalappEanProduct, KassalappSearchProduct } from "@/lib/kassalapp/types";
-import { formatSize, groupSearchListings, normalizeBulkEntries, normalizeEanListings } from "./normalize";
+import {
+  formatSize,
+  groupSearchListings,
+  normalizeBulkEntries,
+  normalizeEanListings,
+  parseQuantity,
+} from "./normalize";
 
 const store = (code: string) => ({ code, name: code, url: null, logo: `https://logo/${code}.svg` });
 
@@ -56,6 +62,22 @@ describe("formatSize", () => {
     [500, null, null],
   ] as const)("%s %s -> %s", (weight, unit, expected) => {
     expect(formatSize(weight, unit)).toBe(expected);
+  });
+});
+
+describe("parseQuantity", () => {
+  it.each([
+    [500, "g", { amount: 0.5, unit: "kg" }],
+    [1.5, "kg", { amount: 1.5, unit: "kg" }],
+    [330, "ml", { amount: 0.33, unit: "l" }],
+    [75, "cl", { amount: 0.75, unit: "l" }],
+    [1, "L", { amount: 1, unit: "l" }],
+    [6, "piece", { amount: 6, unit: "stk" }],
+    [0, "g", null],
+    [500, null, null],
+    [500, "pakke", null],
+  ] as const)("%s %s", (weight, unit, expected) => {
+    expect(parseQuantity(weight, unit)).toEqual(expected);
   });
 });
 

@@ -5,6 +5,7 @@ import { ProductCard } from "@/components/products/ProductCard";
 import { ResultsSkeleton } from "@/components/products/Skeletons";
 import { PendingResults } from "@/components/search/PendingResults";
 import { SearchBar } from "@/components/search/SearchBar";
+import { SortControl } from "@/components/search/SortControl";
 import { SuggestionLink } from "@/components/search/SuggestionLink";
 import { ClockIcon, SearchIcon, TagIcon } from "@/components/ui/icons";
 import { StateMessage } from "@/components/ui/StateMessage";
@@ -12,6 +13,7 @@ import { getShowOutdated } from "@/lib/preferences";
 import { OUTDATED_AFTER_DAYS } from "@/lib/products/compare";
 import { searchProducts } from "@/lib/products/api";
 import { normalizeQuery } from "@/lib/products/query";
+import { parseSort, sortResults } from "@/lib/products/sort";
 
 type SearchParams = PageProps<"/">["searchParams"];
 
@@ -67,8 +69,10 @@ async function HeroSearchBar({ searchParams }: { searchParams: SearchParams }) {
 }
 
 async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
-  const query = normalizeQuery((await searchParams).q);
+  const params = await searchParams;
+  const query = normalizeQuery(params.q);
   if (!query) return <Welcome />;
+  const sort = parseSort(params.sort);
 
   const [result, showOutdated] = await Promise.all([searchProducts(query), getShowOutdated()]);
   if (!result.ok) return <ApiErrorMessage error={result.error} />;
@@ -83,20 +87,24 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
 
   // Safe here: rendering is already request-time because of searchParams.
   const now = new Date();
+  const items = sortResults(result.data, sort, now, showOutdated);
 
   return (
     <section aria-labelledby="results-heading">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h2 id="results-heading" className="text-lg font-semibold">
-          {result.data.length} {result.data.length === 1 ? "vare" : "varer"} for «{query}»
+          {items.length} {items.length === 1 ? "vare" : "varer"} for «{query}»
         </h2>
-        <OutdatedToggle
-          enabled={showOutdated}
-          description={`Ta med butikker som ikke er oppdatert på over ${OUTDATED_AFTER_DAYS} dager`}
-        />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <SortControl query={query} active={sort} />
+          <OutdatedToggle
+            enabled={showOutdated}
+            description={`Ta med butikker som ikke er oppdatert på over ${OUTDATED_AFTER_DAYS} dager`}
+          />
+        </div>
       </div>
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {result.data.map((item) => (
+        {items.map((item) => (
           <li key={item.product.ean} className="flex">
             <ProductCard item={item} now={now} showOutdated={showOutdated} />
           </li>

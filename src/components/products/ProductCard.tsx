@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cheaperOutdatedOffers, compareOffers, type Comparison } from "@/lib/products/compare";
-import type { ProductWithOffers } from "@/lib/products/types";
+import type { ProductWithOffers, Quantity } from "@/lib/products/types";
+import { describeUnitPrice, formatUnitPrice } from "@/lib/products/unitPrice";
 import { formatMonthYear, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { AddToListButton } from "@/components/shopping-list/AddToListButton";
@@ -49,7 +50,12 @@ export function ProductCard({
         </h3>
 
         <div className="mt-auto pt-4">
-          <PriceSummary comparison={comparison} now={now} showOutdated={showOutdated} />
+          <PriceSummary
+            comparison={comparison}
+            quantity={product.quantity}
+            now={now}
+            showOutdated={showOutdated}
+          />
         </div>
       </div>
     </article>
@@ -58,10 +64,12 @@ export function ProductCard({
 
 function PriceSummary({
   comparison,
+  quantity,
   now,
   showOutdated,
 }: {
   comparison: Comparison;
+  quantity: Quantity | null;
   now: Date;
   showOutdated: boolean;
 }) {
@@ -105,7 +113,10 @@ function PriceSummary({
           {best.store.name}
           {comparison.cheapest.length > 1 && <span className="text-muted"> +{comparison.cheapest.length - 1}</span>}
         </span>
-        <span className="text-lg font-semibold tabular-nums">{formatPrice(best.price)}</span>
+        <span className="flex flex-col items-end">
+          <span className="text-lg font-semibold leading-tight tabular-nums">{formatPrice(best.price)}</span>
+          {quantity && <UnitPrice price={best.price} quantity={quantity} />}
+        </span>
       </div>
       <UpdatedLabel checkedAt={best.checkedAt} freshness={best.freshness} now={now} className="mt-2" />
       {cheaperOld && (
@@ -114,5 +125,14 @@ function PriceSummary({
         </p>
       )}
     </div>
+  );
+}
+
+function UnitPrice({ price, quantity }: { price: number; quantity: Quantity }) {
+  return (
+    <span className="text-xs tabular-nums text-muted">
+      <span aria-hidden="true">{formatUnitPrice(price, quantity)}</span>
+      <span className="sr-only">{describeUnitPrice(price, quantity)}</span>
+    </span>
   );
 }

@@ -96,7 +96,12 @@ async function ProductComparison({ params }: { params: Params }) {
         ) : (
           <>
             {(comparison.basis === "current" || showOutdated) && (
-              <CheapestCard comparison={comparison} now={now} showOutdated={showOutdated} />
+              <CheapestCard
+                comparison={comparison}
+                quantity={product.quantity}
+                now={now}
+                showOutdated={showOutdated}
+              />
             )}
             <PriceList comparison={comparison} now={now} showOutdated={showOutdated} />
           </>

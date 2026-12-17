@@ -10,6 +10,7 @@ import type {
   Product,
   ProductDetails,
   ProductWithOffers,
+  Quantity,
   StorePriceHistory,
 } from "./types";
 
@@ -29,6 +30,26 @@ export function formatSize(weight: number | null, unit: string | null): string |
     return `${numberFormat.format(weight / 1000)} ${normalizedUnit === "g" ? "kg" : "l"}`;
   }
   return `${numberFormat.format(weight)} ${UNIT_LABELS[normalizedUnit] ?? normalizedUnit}`;
+}
+
+/** Each Kassalapp weight unit as a multiple of a base unit. */
+const BASE_UNITS: Record<string, { unit: Quantity["unit"]; factor: number }> = {
+  g: { unit: "kg", factor: 0.001 },
+  kg: { unit: "kg", factor: 1 },
+  ml: { unit: "l", factor: 0.001 },
+  cl: { unit: "l", factor: 0.01 },
+  dl: { unit: "l", factor: 0.1 },
+  l: { unit: "l", factor: 1 },
+  piece: { unit: "stk", factor: 1 },
+  stk: { unit: "stk", factor: 1 },
+};
+
+/** "500", "g" → 0.5 kg. Null when the size is missing or in an unknown unit. */
+export function parseQuantity(weight: number | null, unit: string | null): Quantity | null {
+  if (!weight || weight <= 0 || !unit) return null;
+  const base = BASE_UNITS[unit.toLowerCase()];
+  if (!base) return null;
+  return { amount: weight * base.factor, unit: base.unit };
 }
 
 function mostSpecificCategory(listing: Listing): string | null {
@@ -55,6 +76,7 @@ function toProduct(ean: string, listing: Listing): Product {
     brand: listing.brand?.trim() || null,
     image: listing.image || null,
     size: formatSize(listing.weight, listing.weight_unit),
+    quantity: parseQuantity(listing.weight, listing.weight_unit),
     category: mostSpecificCategory(listing),
   };
 }

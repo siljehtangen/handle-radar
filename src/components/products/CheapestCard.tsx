@@ -1,5 +1,7 @@
 import { cheaperOutdatedOffers, OUTDATED_AFTER_DAYS, type Comparison } from "@/lib/products/compare";
 import { formatList, formatMonthYear, formatPrice } from "@/lib/format";
+import type { Quantity } from "@/lib/products/types";
+import { describeUnitPrice } from "@/lib/products/unitPrice";
 import { AlertIcon, ExternalIcon, TagIcon } from "@/components/ui/icons";
 import { StoreLogo } from "./StoreLogo";
 import { UpdatedLabel } from "./UpdatedLabel";
@@ -7,10 +9,13 @@ import { UpdatedLabel } from "./UpdatedLabel";
 /** The answer to "where is it cheapest?", shown first and big. */
 export function CheapestCard({
   comparison,
+  quantity,
   now,
   showOutdated,
 }: {
   comparison: Comparison;
+  /** Package contents, for the price per kg/l. */
+  quantity: Quantity | null;
   now: Date;
   showOutdated: boolean;
 }) {
@@ -47,7 +52,12 @@ export function CheapestCard({
               <UpdatedLabel checkedAt={best.checkedAt} freshness={best.freshness} now={now} className="mt-1 text-sm" />
             </div>
           </div>
-          <p className="text-5xl font-bold tracking-tight tabular-nums text-deal">{formatPrice(best.price)}</p>
+          <div className="text-right">
+            <p className="text-5xl font-bold tracking-tight tabular-nums text-deal">{formatPrice(best.price)}</p>
+            {quantity && (
+              <p className="mt-1 text-sm tabular-nums text-muted">{describeUnitPrice(best.price, quantity)}</p>
+            )}
+          </div>
         </div>
 
         {tiedWith.length > 0 && (
