@@ -110,6 +110,33 @@ describe("normalizeEanListings", () => {
   it("returns null when the product is unknown", () => {
     expect(normalizeEanListings("123", [])).toBeNull();
   });
+
+  it("takes each store's history from its newest listing, oldest point first", () => {
+    const result = normalizeEanListings("7038010001642", [
+      eanRow({
+        current_price: { price: 25, unit_price: null, date: "2024-01-01T00:00:00Z" },
+        price_history: [{ price: 25, date: "2024-01-01T00:00:00Z" }],
+      }),
+      eanRow({
+        current_price: { price: 19.9, unit_price: null, date: "2026-12-13T09:00:00Z" },
+        price_history: [
+          { price: 19.9, date: "2026-12-13T09:00:00Z" },
+          { price: 0, date: "2026-12-12T09:00:00Z" },
+          { price: 21.9, date: "2026-12-11T09:00:00Z" },
+        ],
+      }),
+    ]);
+
+    expect(result?.history).toEqual([
+      {
+        store: { code: "ODA_NO", name: "ODA_NO", logo: "https://logo/ODA_NO.svg" },
+        points: [
+          { price: 21.9, date: "2026-12-11T09:00:00Z" },
+          { price: 19.9, date: "2026-12-13T09:00:00Z" },
+        ],
+      },
+    ]);
+  });
 });
 
 describe("normalizeBulkEntries", () => {

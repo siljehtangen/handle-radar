@@ -4,7 +4,14 @@ import type {
   KassalappSearchProduct,
 } from "@/lib/kassalapp/types";
 import { storeLogo } from "./storeLogos";
-import type { Offer, Product, ProductWithOffers } from "./types";
+import type {
+  Offer,
+  PricePoint,
+  Product,
+  ProductDetails,
+  ProductWithOffers,
+  StorePriceHistory,
+} from "./types";
 
 type Listing = KassalappSearchProduct | KassalappEanProduct;
 
@@ -120,16 +127,48 @@ function eanListingToOffer(listing: KassalappEanProduct): Offer | null {
   };
 }
 
+function toPricePoints(listing: KassalappEanProduct): PricePoint[] {
+  return (listing.price_history ?? [])
+    .filter((point) => Number.isFinite(point.price) && point.price > 0 && Boolean(point.date))
+    .map((point) => ({ price: point.price, date: point.date }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * One history per store, taken from the same listing as the store's current
+ * price so the chart and the price list always agree.
+ */
+function historyPerStore(listings: KassalappEanProduct[]): StorePriceHistory[] {
+  const newestListing = new Map<string, KassalappEanProduct>();
+  for (const listing of listings) {
+    if (!listing.store || !listing.current_price) continue;
+    const existing = newestListing.get(listing.store.code);
+    if (!existing || eanListingCheckedAt(listing) > eanListingCheckedAt(existing)) {
+      newestListing.set(listing.store.code, listing);
+    }
+  }
+
+  const histories: StorePriceHistory[] = [];
+  for (const listing of newestListing.values()) {
+    const points = toPricePoints(listing);
+    if (!listing.store || points.length === 0) continue;
+    const { code, name, logo } = listing.store;
+    histories.push({ store: { code, name, logo }, points });
+  }
+  return histories;
+}
+
 export function normalizeEanListings(
   ean: string,
   listings: KassalappEanProduct[],
-): ProductWithOffers | null {
+): ProductDetails | null {
   if (listings.length === 0) return null;
   return {
     product: toProduct(ean, pickRepresentative(listings, eanListingCheckedAt)),
     offers: latestOfferPerStore(
       listings.map(eanListingToOffer).filter((offer): offer is Offer => offer !== null),
     ),
+    history: historyPerStore(listings),
   };
 }
 

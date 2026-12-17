@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ApiErrorMessage } from "@/components/products/ApiErrorMessage";
 import { CheapestCard } from "@/components/products/CheapestCard";
+import { PriceHistory } from "@/components/products/PriceHistory";
 import { PriceList } from "@/components/products/PriceList";
 import { ProductImage } from "@/components/products/ProductImage";
 import { ProductSkeleton } from "@/components/products/Skeletons";
@@ -13,6 +14,7 @@ import { TagIcon } from "@/components/ui/icons";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { getProduct } from "@/lib/products/api";
 import { compareOffers } from "@/lib/products/compare";
+import { buildPriceHistory } from "@/lib/products/history";
 import { isValidEan } from "@/lib/products/query";
 import { getShowOutdated } from "@/lib/preferences";
 
@@ -49,10 +51,15 @@ async function ProductComparison({ params }: { params: Params }) {
   }
   if (!result.data) notFound();
 
-  const { product, offers } = result.data;
+  const { product, offers, history } = result.data;
   // Safe here: rendering is already request-time because of params.
   const now = new Date();
   const comparison = compareOffers(offers, now);
+  const priceHistory = buildPriceHistory(history, now);
+  const cheapestStore = comparison.cheapest[0]?.store.code;
+  const initialStore =
+    priceHistory?.series.find((s) => s.store.code === cheapestStore)?.store.code ??
+    priceHistory?.series[0]?.store.code;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
@@ -93,6 +100,13 @@ async function ProductComparison({ params }: { params: Params }) {
             )}
             <PriceList comparison={comparison} now={now} showOutdated={showOutdated} />
           </>
+        )}
+        {priceHistory && initialStore && (
+          <PriceHistory
+            history={priceHistory}
+            initialStore={initialStore}
+            hasOutdatedStores={comparison.outdated.length > 0}
+          />
         )}
       </div>
     </div>

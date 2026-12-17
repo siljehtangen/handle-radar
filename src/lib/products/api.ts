@@ -8,7 +8,7 @@ import type {
   KassalappSearchResponse,
 } from "@/lib/kassalapp/types";
 import { groupSearchListings, normalizeBulkEntries, normalizeEanListings } from "./normalize";
-import type { Offer, ProductWithOffers } from "./types";
+import type { Offer, ProductDetails, ProductWithOffers } from "./types";
 
 /** Rows per search request. One product appears once per store. */
 const SEARCH_PAGE_SIZE = 100;
@@ -45,7 +45,7 @@ async function fetchSearch(query: string): Promise<ProductWithOffers[]> {
   return groupSearchListings(response.data).slice(0, MAX_SEARCH_RESULTS);
 }
 
-async function fetchProduct(ean: string): Promise<ProductWithOffers | null> {
+async function fetchProduct(ean: string): Promise<ProductDetails | null> {
   "use cache";
   cacheLife("prices");
 
@@ -75,6 +75,6 @@ export function searchProducts(query: string): Promise<ApiResult<ProductWithOffe
   return toResult(fetchSearch(query.toLocaleLowerCase("nb")));
 }
 
-export function getProduct(ean: string): Promise<ApiResult<ProductWithOffers | null>> {
+export function getProduct(ean: string): Promise<ApiResult<ProductDetails | null>> {
   return toResult(fetchProduct(ean));
 }

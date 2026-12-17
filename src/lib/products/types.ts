@@ -30,3 +30,21 @@ export interface ProductWithOffers {
   product: Product;
   offers: Offer[];
 }
+
+export interface PricePoint {
+  /** Price in NOK. */
+  price: number;
+  /** ISO timestamp of when the price was observed. */
+  date: string;
+}
+
+export interface StorePriceHistory {
+  store: Store;
+  /** Observed prices, oldest first. */
+  points: PricePoint[];
+}
+
+/** Everything the product page shows: current offers plus recent price history. */
+export interface ProductDetails extends ProductWithOffers {
+  history: StorePriceHistory[];
+}

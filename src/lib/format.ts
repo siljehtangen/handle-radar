@@ -30,9 +30,14 @@ const fullDate = new Intl.DateTimeFormat(LOCALE, {
   timeStyle: "short",
 });
 
+/** The calendar day an instant falls on in Norway, as "YYYY-MM-DD". */
+export function osloDay(date: Date): string {
+  return calendarDay.format(date);
+}
+
 /** Whole calendar days between two instants, as seen in Norway. */
 function calendarDaysBetween(from: Date, to: Date): number {
-  const toUtcMidnight = (date: Date) => Date.parse(`${calendarDay.format(date)}T00:00:00Z`);
+  const toUtcMidnight = (date: Date) => Date.parse(`${osloDay(date)}T00:00:00Z`);
   return Math.round((toUtcMidnight(to) - toUtcMidnight(from)) / 86_400_000);
 }
 
@@ -78,4 +83,35 @@ const listFormat = new Intl.ListFormat(LOCALE, { style: "long", type: "conjuncti
 /** "Kiwi, Coop og Meny" */
 export function formatList(items: string[]): string {
   return listFormat.format(items);
+}
+
+// Day keys ("YYYY-MM-DD") are already Norwegian calendar days, so they are
+// formatted in UTC to avoid shifting them a second time.
+const shortDay = new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", day: "numeric", month: "short" });
+const longDay = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: "UTC",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+/** "23. nov." */
+export function formatShortDay(dayKey: string): string {
+  return shortDay.format(new Date(`${dayKey}T00:00:00Z`));
+}
+
+/** "mandag 23. november" */
+export function formatLongDay(dayKey: string): string {
+  return longDay.format(new Date(`${dayKey}T00:00:00Z`));
+}
+
+const wholeKroner = new Intl.NumberFormat(LOCALE, {
+  style: "currency",
+  currency: "NOK",
+  maximumFractionDigits: 0,
+});
+
+/** "29 kr", "28,50 kr" – drops the øre only when there are none, for chart axes. */
+export function formatAxisPrice(nok: number): string {
+  return Math.round(nok * 100) % 100 === 0 ? wholeKroner.format(nok) : formatPrice(nok);
 }
