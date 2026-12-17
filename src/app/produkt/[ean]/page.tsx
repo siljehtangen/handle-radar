@@ -7,6 +7,7 @@ import { PriceList } from "@/components/products/PriceList";
 import { ProductImage } from "@/components/products/ProductImage";
 import { ProductSkeleton } from "@/components/products/Skeletons";
 import { SearchBar } from "@/components/search/SearchBar";
+import { AddToListButton } from "@/components/shopping-list/AddToListButton";
 import { BackButton } from "@/components/ui/BackButton";
 import { TagIcon } from "@/components/ui/icons";
 import { StateMessage } from "@/components/ui/StateMessage";
@@ -72,6 +73,11 @@ async function ProductComparison({ params }: { params: Params }) {
             {product.category && <Fact label="Kategori" value={product.category} />}
             <Fact label="EAN" value={product.ean} mono />
           </dl>
+          <div className="mt-6">
+            <AddToListButton
+              product={{ ean: product.ean, name: product.name, image: product.image, size: product.size }}
+            />
+          </div>
         </div>
       </div>
 

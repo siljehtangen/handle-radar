@@ -1,14 +1,11 @@
 import "server-only";
 
+import type { KassalappErrorKind } from "./types";
+
+export type { KassalappErrorKind };
+
 const BASE_URL = "https://kassal.app/api/v1";
 const REQUEST_TIMEOUT_MS = 10_000;
-
-export type KassalappErrorKind =
-  | "misconfigured"
-  | "unauthorized"
-  | "not-found"
-  | "rate-limited"
-  | "unavailable";
 
 export class KassalappError extends Error {
   readonly kind: KassalappErrorKind;
@@ -40,14 +37,17 @@ function getApiKey(): string {
 
 type QueryValue = string | number | boolean | undefined;
 
+interface RequestOptions {
+  method?: "GET" | "POST";
+  query?: Record<string, QueryValue>;
+  body?: unknown;
+}
+
 /**
- * Performs an authenticated GET against the Kassalapp API.
+ * Performs an authenticated request against the Kassalapp API.
  * Never call this from client code: it reads the secret API key.
  */
-export async function kassalappGet<T>(
-  path: string,
-  query: Record<string, QueryValue> = {},
-): Promise<T> {
+async function kassalappRequest<T>(path: string, { method = "GET", query = {}, body }: RequestOptions): Promise<T> {
   const url = new URL(`${BASE_URL}${path}`);
   for (const [name, value] of Object.entries(query)) {
     if (value !== undefined) url.searchParams.set(name, String(value));
@@ -56,10 +56,13 @@ export async function kassalappGet<T>(
   let response: Response;
   try {
     response = await fetch(url, {
+      method,
       headers: {
         Authorization: `Bearer ${getApiKey()}`,
         Accept: "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (cause) {
@@ -70,9 +73,17 @@ export async function kassalappGet<T>(
   if (!response.ok) {
     throw new KassalappError(
       statusToKind(response.status),
-      `Kassalapp responded ${response.status} for ${url.pathname}`,
+      `Kassalapp responded ${response.status} for ${method} ${url.pathname}`,
     );
   }
 
   return (await response.json()) as T;
+}
+
+export function kassalappGet<T>(path: string, query: Record<string, QueryValue> = {}): Promise<T> {
+  return kassalappRequest<T>(path, { query });
+}
+
+export function kassalappPost<T>(path: string, body: unknown): Promise<T> {
+  return kassalappRequest<T>(path, { method: "POST", body });
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListNavLink } from "@/components/shopping-list/ListNavLink";
 
 function RadarMark() {
   return (
@@ -23,7 +24,10 @@ export function SiteHeader() {
           <RadarMark />
           <span className="text-lg">Handleradar</span>
         </Link>
-        <p className="hidden text-sm text-muted sm:block">Finn billigste butikk – på sekunder</p>
+        <div className="flex items-center gap-5">
+          <p className="hidden text-sm text-muted lg:block">Finn billigste butikk – på sekunder</p>
+          <ListNavLink />
+        </div>
       </div>
     </header>
   );

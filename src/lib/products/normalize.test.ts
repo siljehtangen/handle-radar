@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KassalappEanProduct, KassalappSearchProduct } from "@/lib/kassalapp/types";
-import { formatSize, groupSearchListings, normalizeEanListings } from "./normalize";
+import { formatSize, groupSearchListings, normalizeBulkEntries, normalizeEanListings } from "./normalize";
 
 const store = (code: string) => ({ code, name: code, url: null, logo: `https://logo/${code}.svg` });
 
@@ -109,5 +109,41 @@ describe("normalizeEanListings", () => {
 
   it("returns null when the product is unknown", () => {
     expect(normalizeEanListings("123", [])).toBeNull();
+  });
+});
+
+describe("normalizeBulkEntries", () => {
+  it("parses string prices, adds known logos and keeps every requested EAN", () => {
+    const result = normalizeBulkEntries(
+      ["1111", "2222"],
+      [
+        {
+          ean: "1111",
+          name: "Lettmelk",
+          stores: [
+            { store: "ODA_NO", name: "Oda", current_price: "19.50", last_checked: "2026-12-17T08:48:27Z" },
+            { store: "NEW_STORE", name: "Ny butikk", current_price: 21, last_checked: "2026-12-17T08:00:00Z" },
+            { store: "SPAR_NO", name: "SPAR", current_price: null, last_checked: "2026-12-17T08:00:00Z" },
+            { store: "MENY_NO", name: "Meny", current_price: "abc", last_checked: "2026-12-17T08:00:00Z" },
+          ],
+        },
+      ],
+    );
+
+    expect(result["2222"]).toEqual([]);
+    expect(result["1111"]).toEqual([
+      {
+        store: { code: "ODA_NO", name: "Oda", logo: "https://kassal.app/logos/Oda.svg" },
+        price: 19.5,
+        checkedAt: "2026-12-17T08:48:27Z",
+        url: null,
+      },
+      {
+        store: { code: "NEW_STORE", name: "Ny butikk", logo: null },
+        price: 21,
+        checkedAt: "2026-12-17T08:00:00Z",
+        url: null,
+      },
+    ]);
   });
 });

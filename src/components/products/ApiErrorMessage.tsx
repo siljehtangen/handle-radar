@@ -1,4 +1,4 @@
-import type { KassalappErrorKind } from "@/lib/kassalapp/client";
+import type { KassalappErrorKind } from "@/lib/kassalapp/types";
 import { AlertIcon } from "@/components/ui/icons";
 import { RetryButton } from "@/components/ui/RetryButton";
 import { StateMessage } from "@/components/ui/StateMessage";
@@ -31,7 +31,11 @@ const DEVELOPER_HINT: Partial<Record<KassalappErrorKind, string>> = {
   misconfigured: "KASSALAPP_API_KEY mangler. Kopier .env.example til .env.local og legg inn nøkkelen.",
 };
 
-export function ApiErrorMessage({ error }: { error: KassalappErrorKind }) {
+/**
+ * Friendly message for a failed Kassalapp request. Pass `onRetry` from client
+ * code that fetches by itself; by default "try again" refreshes the page.
+ */
+export function ApiErrorMessage({ error, onRetry }: { error: KassalappErrorKind; onRetry?: () => void }) {
   const { title, body } = MESSAGES[error];
   const hint = process.env.NODE_ENV === "development" ? DEVELOPER_HINT[error] : undefined;
 
@@ -40,7 +44,7 @@ export function ApiErrorMessage({ error }: { error: KassalappErrorKind }) {
       tone="warning"
       icon={<AlertIcon className="size-6" />}
       title={title}
-      action={error === "not-found" ? undefined : <RetryButton />}
+      action={error === "not-found" ? undefined : <RetryButton onRetry={onRetry} />}
     >
       <p>{body}</p>
       {hint && <p className="mt-3 rounded-lg bg-surface-muted px-3 py-2 font-mono text-xs">{hint}</p>}

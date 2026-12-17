@@ -2,6 +2,7 @@ import type { Store } from "@/lib/products/types";
 import { cn } from "@/lib/cn";
 
 const SIZES = {
+  xs: "size-5 rounded-md p-0.5",
   sm: "size-8 rounded-lg p-1",
   md: "size-10 rounded-xl p-1.5",
   lg: "size-14 rounded-2xl p-2",

@@ -1,7 +1,9 @@
 import type {
+  KassalappBulkEntry,
   KassalappEanProduct,
   KassalappSearchProduct,
 } from "@/lib/kassalapp/types";
+import { storeLogo } from "./storeLogos";
 import type { Offer, Product, ProductWithOffers } from "./types";
 
 type Listing = KassalappSearchProduct | KassalappEanProduct;
@@ -129,4 +131,37 @@ export function normalizeEanListings(
       listings.map(eanListingToOffer).filter((offer): offer is Offer => offer !== null),
     ),
   };
+}
+
+// --- Bulk prices (`POST /products/prices-bulk`) -------------------------------
+
+function parsePrice(value: string | number | null): number | null {
+  if (value === null) return null;
+  const price = typeof value === "number" ? value : Number.parseFloat(value);
+  return Number.isFinite(price) && price > 0 ? price : null;
+}
+
+/** Maps every requested EAN to its offers; EANs the API didn't return get none. */
+export function normalizeBulkEntries(
+  eans: string[],
+  entries: KassalappBulkEntry[],
+): Record<string, Offer[]> {
+  const offersByEan: Record<string, Offer[]> = Object.fromEntries(eans.map((ean) => [ean, []]));
+
+  for (const entry of entries) {
+    const offers: Offer[] = [];
+    for (const store of entry.stores) {
+      const price = parsePrice(store.current_price);
+      if (price === null || !store.last_checked) continue;
+      offers.push({
+        store: { code: store.store, name: store.name, logo: storeLogo(store.store) },
+        price,
+        checkedAt: store.last_checked,
+        url: null,
+      });
+    }
+    offersByEan[entry.ean] = latestOfferPerStore([...(offersByEan[entry.ean] ?? []), ...offers]);
+  }
+
+  return offersByEan;
 }

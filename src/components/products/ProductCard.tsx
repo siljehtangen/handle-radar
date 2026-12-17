@@ -3,6 +3,7 @@ import { cheaperOutdatedOffers, compareOffers, type Comparison } from "@/lib/pro
 import type { ProductWithOffers } from "@/lib/products/types";
 import { formatMonthYear, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { AddToListButton } from "@/components/shopping-list/AddToListButton";
 import { ProductImage } from "./ProductImage";
 import { StoreLogo } from "./StoreLogo";
 import { UpdatedLabel } from "./UpdatedLabel";
@@ -25,21 +26,33 @@ export function ProductCard({
   const meta = [product.brand, product.size].filter(Boolean).join(" · ");
 
   return (
-    <Link
-      href={`/produkt/${product.ean}`}
-      className="group flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card transition hover:-translate-y-0.5 hover:border-brand/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring"
-    >
+    // The title link stretches over the whole card (its ::after covers it), so
+    // the card is clickable while the add button stays a separate control.
+    <article className="group relative flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card transition hover:-translate-y-0.5 hover:border-brand/40 has-[a:focus-visible]:ring-4 has-[a:focus-visible]:ring-ring">
       <ProductImage src={product.image} alt="" className="aspect-[4/3] p-5" />
+      <div className="absolute right-3 top-3 z-10">
+        <AddToListButton
+          variant="compact"
+          product={{ ean: product.ean, name: product.name, image: product.image, size: product.size }}
+        />
+      </div>
 
       <div className="flex flex-1 flex-col gap-1 border-t border-border p-4">
         {meta && <p className="truncate text-xs font-medium uppercase tracking-wide text-subtle">{meta}</p>}
-        <h3 className="line-clamp-2 font-medium leading-snug group-hover:text-brand">{product.name}</h3>
+        <h3 className="line-clamp-2 font-medium leading-snug">
+          <Link
+            href={`/produkt/${product.ean}`}
+            className="after:absolute after:inset-0 after:content-[''] group-hover:text-brand focus-visible:outline-none"
+          >
+            {product.name}
+          </Link>
+        </h3>
 
         <div className="mt-auto pt-4">
           <PriceSummary comparison={comparison} now={now} showOutdated={showOutdated} />
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
 

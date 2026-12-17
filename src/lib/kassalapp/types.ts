@@ -5,6 +5,13 @@
  * nulls (e.g. a listing with no store or no price).
  */
 
+export type KassalappErrorKind =
+  | "misconfigured"
+  | "unauthorized"
+  | "not-found"
+  | "rate-limited"
+  | "unavailable";
+
 export interface KassalappStore {
   name: string;
   code: string;
@@ -63,4 +70,23 @@ export interface KassalappEanResponse {
     ean: string;
     products: KassalappEanProduct[];
   };
+}
+
+/**
+ * An entry from `POST /products/prices-bulk`. Only stores with a recently
+ * checked price are included, and the price is a decimal string.
+ */
+export interface KassalappBulkEntry {
+  ean: string;
+  name: string | null;
+  stores: Array<{
+    store: string;
+    name: string;
+    current_price: string | number | null;
+    last_checked: string | null;
+  }>;
+}
+
+export interface KassalappBulkResponse {
+  data: KassalappBulkEntry[];
 }
